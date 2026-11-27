@@ -3,13 +3,15 @@
 import { getIdToken } from "./firebase";
 
 function getIngestBase(): string {
-  if (process.env.NEXT_PUBLIC_INGEST_URL) {
-    return process.env.NEXT_PUBLIC_INGEST_URL;
-  }
+  const envUrl = process.env.NEXT_PUBLIC_INGEST_URL;
   if (typeof window !== "undefined") {
-    return `${window.location.protocol}//${window.location.hostname}:8081`;
+    const host = window.location.hostname;
+    if (envUrl && (!envUrl.includes("localhost") || host === "localhost" || host === "127.0.0.1")) {
+      return envUrl;
+    }
+    return `${window.location.protocol}//${host}:8081`;
   }
-  return "http://localhost:8081";
+  return envUrl || "http://localhost:8081";
 }
 const DB_NAME = "leadpulse_tracking";
 const STORE_NAME = "events";

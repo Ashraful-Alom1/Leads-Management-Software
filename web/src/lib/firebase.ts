@@ -100,13 +100,18 @@ export function formatFirebaseAuthError(err: unknown): string {
   const code = (err as { code?: string })?.code || "";
   const msg = err instanceof Error ? err.message : "Authentication failed.";
   if (typeof console !== "undefined") {
-    console.error("[LeadPulse Auth]", code || "no-code", msg);
+    console.warn("[LeadPulse Auth]", code || "no-code", msg);
   }
   switch (code) {
     case "auth/operation-not-allowed":
       return "Google or Email/Password sign-in is disabled in Firebase Console → Authentication → Sign-in method.";
-    case "auth/unauthorized-domain":
-      return `Domain "${typeof window !== "undefined" ? window.location.hostname : "localhost"}" is not in Firebase Console → Authentication → Settings → Authorized domains.`;
+    case "auth/unauthorized-domain": {
+      const host = typeof window !== "undefined" ? window.location.hostname : "localhost";
+      if (host !== "localhost") {
+        return `Domain "${host}" is not authorized in Firebase. Open http://localhost:3000/login instead (or add "${host}" in Firebase Console → Authentication → Settings → Authorized domains).`;
+      }
+      return `Domain "${host}" is not in Firebase Console → Authentication → Settings → Authorized domains.`;
+    }
     case "auth/popup-closed-by-user":
       return "Google sign-in popup was closed before finishing. Try again and complete the Google consent screen.";
     case "auth/cancelled-popup-request":

@@ -268,6 +268,8 @@ func corsMiddleware(allowed []string) func(http.Handler) http.Handler {
 func isLocalDevOrigin(origin string) bool {
 	return strings.HasPrefix(origin, "http://localhost:") ||
 		strings.HasPrefix(origin, "http://127.0.0.1:") ||
+		strings.HasPrefix(origin, "http://10.") ||
+		strings.HasPrefix(origin, "http://192.168.") ||
 		origin == "http://localhost" ||
 		origin == "http://127.0.0.1"
 }

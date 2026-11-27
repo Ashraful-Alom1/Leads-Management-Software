@@ -296,13 +296,16 @@ export interface NotificationItem {
 }
 
 function getApiBase(): string {
-  if (process.env.NEXT_PUBLIC_API_URL) {
-    return process.env.NEXT_PUBLIC_API_URL;
-  }
+  const envUrl = process.env.NEXT_PUBLIC_API_URL;
   if (typeof window !== "undefined") {
-    return `${window.location.protocol}//${window.location.hostname}:8080`;
+    const host = window.location.hostname;
+    // If browsing via a LAN IP (e.g. 10.x.x.x:3000) while .env.local has localhost:8080, use the same host
+    if (envUrl && (!envUrl.includes("localhost") || host === "localhost" || host === "127.0.0.1")) {
+      return envUrl;
+    }
+    return `${window.location.protocol}//${host}:8080`;
   }
-  return "http://localhost:8080";
+  return envUrl || "http://localhost:8080";
 }
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
