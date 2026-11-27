@@ -1,0 +1,11 @@
+{
+  "go.lintTool": "golangci-lint-v2",
+  "go.testFlags": ["-v"],
+  "eslint.workingDirectories": ["web"],
+  "css.lint.unknownAtRules": "ignore",
+  "markdownlint.ignore": ["web/node_modules/**"],
+  "files.associations": {
+    "*.sql": "sql"
+  },
+  "sqltools.defaultConnectionTimeout": 10
+}

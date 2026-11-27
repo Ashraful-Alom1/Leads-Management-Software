@@ -1,0 +1,1573 @@
+openapi: 3.0.3
+info:
+  title: LeadPulse API
+  version: 1.0.0
+  description: Multi-tenant AI lead management API (spec-first).
+servers:
+  - url: http://localhost:8080
+    description: Local API server
+
+security:
+  - BearerAuth: []
+
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      security: []
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+
+  /v1/auth/session:
+    post:
+      operationId: createAuthSession
+      summary: Exchange Firebase ID token for app user profile
+      responses:
+        "200":
+          description: Authenticated user profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionResponse"
+        "401":
+          $ref: "#/components/responses/ProblemUnauthorized"
+        "403":
+          $ref: "#/components/responses/ProblemForbidden"
+
+  /v1/me:
+    get:
+      operationId: getMe
+      responses:
+        "200":
+          description: Current user profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "401":
+          $ref: "#/components/responses/ProblemUnauthorized"
+    patch:
+      operationId: updateMe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [full_name]
+              properties:
+                full_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /v1/me/acknowledge-tracking:
+    post:
+      operationId: acknowledgeTracking
+      responses:
+        "200":
+          description: Tracking notice acknowledged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /v1/users:
+    get:
+      operationId: listUsers
+      responses:
+        "200":
+          description: Tenant users
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/UserSummary"
+    post:
+      operationId: inviteUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, role]
+              properties:
+                email:
+                  type: string
+                full_name:
+                  type: string
+                role:
+                  type: string
+                  enum: [rep, manager, admin, exec]
+      responses:
+        "201":
+          description: Invited user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSummary"
+
+  /v1/users/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: updateUserAdmin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role, is_active]
+              properties:
+                role:
+                  type: string
+                  enum: [rep, manager, admin, exec]
+                is_active:
+                  type: boolean
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSummary"
+
+  /v1/teams:
+    get:
+      operationId: listTeams
+      responses:
+        "200":
+          description: Tenant teams
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Team"
+    post:
+      operationId: createTeam
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                manager_id:
+                  type: string
+                  format: uuid
+      responses:
+        "201":
+          description: Created team
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Team"
+
+  /v1/teams/{id}/members:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: addTeamMember
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id]
+              properties:
+                user_id:
+                  type: string
+                  format: uuid
+      responses:
+        "200":
+          description: Added team member
+
+  /v1/tenant/settings:
+    get:
+      operationId: getTenantSettings
+      responses:
+        "200":
+          description: Tenant settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantSettings"
+    patch:
+      operationId: updateTenantSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenantSettings"
+      responses:
+        "200":
+          description: Updated tenant settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantSettings"
+
+  /v1/pipelines:
+    get:
+      operationId: listPipelines
+      responses:
+        "200":
+          description: Pipelines and stages
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Pipeline"
+    post:
+      operationId: createPipeline
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                is_default:
+                  type: boolean
+      responses:
+        "201":
+          description: Created pipeline
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pipeline"
+
+  /v1/pipelines/{id}/stages:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: createStage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, position]
+              properties:
+                name:
+                  type: string
+                position:
+                  type: integer
+                is_won:
+                  type: boolean
+                is_lost:
+                  type: boolean
+      responses:
+        "201":
+          description: Created stage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stage"
+
+  /v1/stages/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      operationId: deleteStage
+      responses:
+        "200":
+          description: Deleted stage
+
+  /v1/leads:
+    get:
+      operationId: listLeads
+      parameters:
+        - name: stage
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: owner
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: score_gt
+          in: query
+          schema:
+            type: number
+            format: double
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: Paginated list of leads
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeadListResponse"
+    post:
+      operationId: createLead
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLeadRequest"
+      responses:
+        "201":
+          description: Lead created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+        "400":
+          $ref: "#/components/responses/ProblemBadRequest"
+
+  /v1/leads/import:
+    post:
+      operationId: importLeads
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [leads]
+              properties:
+                assign_strategy:
+                  type: string
+                  enum: [manual, round_robin]
+                  default: round_robin
+                leads:
+                  type: array
+                  maxItems: 500
+                  items:
+                    $ref: "#/components/schemas/CreateLeadRequest"
+      responses:
+        "201":
+          description: Bulk import summary
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [created_count, duplicate_warnings, items]
+                properties:
+                  created_count:
+                    type: integer
+                  duplicate_warnings:
+                    type: integer
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Lead"
+
+  /v1/leads/bulk:
+    post:
+      operationId: bulkLeadAction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids, action]
+              properties:
+                ids:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                action:
+                  type: string
+                  enum: [assign, stage, delete]
+                stage_id:
+                  type: string
+                  format: uuid
+                owner_id:
+                  type: string
+                  format: uuid
+      responses:
+        "200":
+          description: Bulk action result
+
+  /v1/leads/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getLead
+      responses:
+        "200":
+          description: Lead detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+        "404":
+          $ref: "#/components/responses/ProblemNotFound"
+    patch:
+      operationId: updateLead
+      parameters:
+        - name: If-Match
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLeadRequest"
+      responses:
+        "200":
+          description: Lead updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+        "409":
+          $ref: "#/components/responses/ProblemConflict"
+    delete:
+      operationId: deleteLead
+      responses:
+        "200":
+          description: Lead soft-deleted
+
+  /v1/leads/{id}/duplicates:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: findLeadDuplicates
+      responses:
+        "200":
+          description: Candidate duplicate leads
+
+  /v1/leads/{id}/merge:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: mergeLead
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source_lead_id]
+              properties:
+                source_lead_id:
+                  type: string
+                  format: uuid
+      responses:
+        "200":
+          description: Merged lead
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+
+  /v1/leads/{id}/assign:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: assignLead
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [strategy]
+              properties:
+                strategy:
+                  type: string
+                  enum: [manual, round_robin]
+                owner_id:
+                  type: string
+                  format: uuid
+      responses:
+        "200":
+          description: Lead assigned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lead"
+
+  /v1/leads/{id}/timeline:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getLeadTimeline
+      responses:
+        "200":
+          description: Lead timeline
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [activities, tasks]
+                properties:
+                  activities:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Activity"
+                  tasks:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Task"
+
+  /v1/activities:
+    post:
+      operationId: createActivity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateActivityRequest"
+      responses:
+        "201":
+          description: Activity logged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Activity"
+
+  /v1/tasks:
+    get:
+      operationId: listTasks
+      parameters:
+        - name: only_open
+          in: query
+          schema:
+            type: boolean
+            default: true
+        - name: lead_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: List tasks
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Task"
+    post:
+      operationId: createTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTaskRequest"
+      responses:
+        "201":
+          description: Task created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+
+  /v1/tasks/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: completeTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [completed]
+              properties:
+                completed:
+                  type: boolean
+      responses:
+        "200":
+          description: Task updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+
+  /v1/ai/score/{leadId}:
+    parameters:
+      - name: leadId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: scoreLead
+      responses:
+        "200":
+          description: Score result with reasons and logged decision
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AIScoreResponse"
+
+  /v1/ai/summary/{leadId}:
+    parameters:
+      - name: leadId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: summarizeLead
+      responses:
+        "200":
+          description: Lead summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AISummaryResponse"
+
+  /v1/ai/draft-email:
+    post:
+      operationId: draftEmail
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lead_id, intent, tone]
+              properties:
+                lead_id:
+                  type: string
+                  format: uuid
+                intent:
+                  type: string
+                tone:
+                  type: string
+                  enum: [concise, warm, executive]
+      responses:
+        "200":
+          description: Drafted email (requires rep approval before send)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AIDraftResponse"
+
+  /v1/ai/suggestions/{id}/feedback:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: submitAIFeedback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action:
+                  type: string
+                  enum: [accepted, edited, dismissed]
+                rating:
+                  type: integer
+                  enum: [-1, 1]
+      responses:
+        "200":
+          description: Feedback recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [decision_id, response]
+                properties:
+                  decision_id:
+                    type: string
+                    format: uuid
+                  response:
+                    type: string
+
+  /v1/leads/{id}/engagement:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getLeadEngagement
+      responses:
+        "200":
+          description: Daily engagement rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+
+  /v1/events:
+    post:
+      operationId: ingestEvents
+      description: Served by cmd/ingest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [events]
+              properties:
+                events:
+                  type: array
+                  items:
+                    type: object
+      responses:
+        "202":
+          description: Accepted for async stream processing
+
+  /v1/analytics/funnel:
+    get:
+      operationId: getFunnel
+      responses:
+        "200":
+          description: Stage counts
+
+  /v1/analytics/speed-to-lead:
+    get:
+      operationId: getSpeedToLead
+      responses:
+        "200":
+          description: First-response SLA metrics
+
+  /v1/analytics/reps/{id}/activity:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getRepActivity
+      responses:
+        "200":
+          description: Audited daily rep activity
+
+  /v1/ai/next-action/{leadId}:
+    parameters:
+      - name: leadId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: recommendNextAction
+      responses:
+        "200":
+          description: Next best action recommendation
+
+  /v1/privacy/my-tracking-data:
+    get:
+      operationId: getMyTrackingData
+      responses:
+        "200":
+          description: Rep tracking transparency payload
+
+  /v1/privacy/leads/{id}/erase:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: eraseLead
+      responses:
+        "200":
+          description: Erasure or legal-hold restriction recorded
+
+  /v1/webhooks:
+    get:
+      operationId: listWebhooks
+      responses:
+        "200":
+          description: Configured webhooks
+    post:
+      operationId: createWebhook
+      responses:
+        "201":
+          description: Webhook created
+
+  /v1/webhooks/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      operationId: deleteWebhook
+      responses:
+        "200":
+          description: Webhook deleted
+
+  /v1/api-keys:
+    get:
+      operationId: listAPIKeys
+      responses:
+        "200":
+          description: Public API keys
+    post:
+      operationId: createAPIKey
+      responses:
+        "201":
+          description: API key created
+
+  /v1/api-keys/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      operationId: revokeAPIKey
+      responses:
+        "200":
+          description: API key revoked
+
+  /v1/inbox:
+    get:
+      operationId: listInbox
+      responses:
+        "200":
+          description: Unified omnichannel inbox messages
+
+  /v1/analytics/stuck-leads:
+    get:
+      operationId: listStuckLeads
+      responses:
+        "200":
+          description: Leads sitting longest in active stages
+
+  /v1/analytics/rep-summary:
+    get:
+      operationId: listRepSummary
+      responses:
+        "200":
+          description: Audited manager rep performance summary
+
+  /v1/notifications:
+    get:
+      operationId: listNotifications
+      responses:
+        "200":
+          description: User notifications
+
+  /v1/notifications/stream:
+    get:
+      operationId: streamNotifications
+      responses:
+        "200":
+          description: SSE notifications stream
+
+  /v1/notifications/{id}/read:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: markNotificationRead
+      responses:
+        "200":
+          description: Notification marked read
+
+  /v1/capture/forms/{key}:
+    parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: capturePublicFormLead
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [first_name]
+              properties:
+                first_name:
+                  type: string
+                last_name:
+                  type: string
+                email:
+                  type: string
+                phone:
+                  type: string
+                company:
+                  type: string
+                campaign:
+                  type: string
+                source:
+                  type: string
+      responses:
+        "201":
+          description: Lead captured
+
+  /v1/audit:
+    get:
+      operationId: listAuditLogs
+      responses:
+        "200":
+          description: Recent audit entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AuditLog"
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    ProblemBadRequest:
+      description: Bad request
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    ProblemUnauthorized:
+      description: Unauthorized
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    ProblemForbidden:
+      description: Forbidden
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    ProblemNotFound:
+      description: Not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    ProblemConflict:
+      description: Optimistic locking conflict
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, detail, request_id]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        request_id:
+          type: string
+
+    UserSummary:
+      type: object
+      required: [id, email, full_name, role, is_active]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        full_name:
+          type: string
+        role:
+          type: string
+          enum: [rep, manager, admin, exec]
+        is_active:
+          type: boolean
+
+    UserProfile:
+      allOf:
+        - $ref: "#/components/schemas/UserSummary"
+        - type: object
+          required: [tenant_id, tracking_acknowledged]
+          properties:
+            tenant_id:
+              type: string
+              format: uuid
+            tracking_acknowledged:
+              type: boolean
+            tracking_acknowledged_at:
+              type: string
+              format: date-time
+              nullable: true
+
+    SessionResponse:
+      type: object
+      required: [user, first_login, mfa_required]
+      properties:
+        user:
+          $ref: "#/components/schemas/UserProfile"
+        first_login:
+          type: boolean
+        mfa_required:
+          type: boolean
+
+    Stage:
+      type: object
+      required: [id, pipeline_id, name, position, is_won, is_lost]
+      properties:
+        id:
+          type: string
+          format: uuid
+        pipeline_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        position:
+          type: integer
+        is_won:
+          type: boolean
+        is_lost:
+          type: boolean
+
+    Pipeline:
+      type: object
+      required: [id, name, is_default, stages]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        is_default:
+          type: boolean
+        stages:
+          type: array
+          items:
+            $ref: "#/components/schemas/Stage"
+
+    Lead:
+      type: object
+      required:
+        - id
+        - tenant_id
+        - pipeline_id
+        - stage_id
+        - first_name
+        - last_name
+        - email
+        - phone
+        - company
+        - source
+        - status
+        - score_reasons
+        - version
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        owner_id:
+          type: string
+          format: uuid
+          nullable: true
+        pipeline_id:
+          type: string
+          format: uuid
+        stage_id:
+          type: string
+          format: uuid
+        first_name:
+          type: string
+        last_name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        company:
+          type: string
+        source:
+          type: string
+        campaign:
+          type: string
+        status:
+          type: string
+        score:
+          type: number
+          format: double
+          nullable: true
+        score_version:
+          type: string
+        score_reasons:
+          type: array
+          items:
+            type: string
+        stage_entered_at:
+          type: string
+          format: date-time
+        first_response_at:
+          type: string
+          format: date-time
+          nullable: true
+        sla_due_at:
+          type: string
+          format: date-time
+          nullable: true
+        version:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        duplicate_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    LeadListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Lead"
+        next_cursor:
+          type: string
+          nullable: true
+
+    CreateLeadRequest:
+      type: object
+      required: [first_name, last_name]
+      properties:
+        first_name:
+          type: string
+        last_name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        company:
+          type: string
+        source:
+          type: string
+        campaign:
+          type: string
+        pipeline_id:
+          type: string
+          format: uuid
+        stage_id:
+          type: string
+          format: uuid
+        owner_id:
+          type: string
+          format: uuid
+        assign_strategy:
+          type: string
+          enum: [manual, round_robin]
+
+    UpdateLeadRequest:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+        first_name:
+          type: string
+        last_name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        company:
+          type: string
+        stage_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+
+    Activity:
+      type: object
+      required: [id, lead_id, type, direction, subject, body, outcome, occurred_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        lead_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+          nullable: true
+        type:
+          type: string
+          enum: [call, email, note, meeting, whatsapp, stage_change]
+        direction:
+          type: string
+        subject:
+          type: string
+        body:
+          type: string
+        duration_sec:
+          type: integer
+          nullable: true
+        outcome:
+          type: string
+        occurred_at:
+          type: string
+          format: date-time
+
+    CreateActivityRequest:
+      type: object
+      required: [lead_id, type]
+      properties:
+        lead_id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [call, email, note, meeting, whatsapp]
+        direction:
+          type: string
+          default: outbound
+        subject:
+          type: string
+        body:
+          type: string
+        duration_sec:
+          type: integer
+        outcome:
+          type: string
+        ai_decision_id:
+          type: string
+          format: uuid
+
+    Task:
+      type: object
+      required: [id, title]
+      properties:
+        id:
+          type: string
+          format: uuid
+        lead_id:
+          type: string
+          format: uuid
+          nullable: true
+        assignee_id:
+          type: string
+          format: uuid
+          nullable: true
+        title:
+          type: string
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    CreateTaskRequest:
+      type: object
+      required: [title]
+      properties:
+        lead_id:
+          type: string
+          format: uuid
+        assignee_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        due_at:
+          type: string
+          format: date-time
+
+    AIScoreResponse:
+      type: object
+      required: [decision_id, lead_id, score, confidence, reasons, model_version]
+      properties:
+        decision_id:
+          type: string
+          format: uuid
+        lead_id:
+          type: string
+          format: uuid
+        score:
+          type: number
+          format: double
+        confidence:
+          type: string
+        reasons:
+          type: array
+          items:
+            type: string
+        model_version:
+          type: string
+
+    AISummaryResponse:
+      type: object
+      required: [decision_id, lead_id, summary, key_facts, model_version]
+      properties:
+        decision_id:
+          type: string
+          format: uuid
+        lead_id:
+          type: string
+          format: uuid
+        summary:
+          type: string
+        key_facts:
+          type: array
+          items:
+            type: string
+        model_version:
+          type: string
+
+    AIDraftResponse:
+      type: object
+      required: [decision_id, lead_id, subject, body, facts_used, requires_approval, model_version]
+      properties:
+        decision_id:
+          type: string
+          format: uuid
+        lead_id:
+          type: string
+          format: uuid
+        subject:
+          type: string
+        body:
+          type: string
+        facts_used:
+          type: array
+          items:
+            type: string
+        requires_approval:
+          type: boolean
+        model_version:
+          type: string
+
+    AuditLog:
+      type: object
+      required: [id, action, entity_type, at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor_id:
+          type: string
+          format: uuid
+          nullable: true
+        action:
+          type: string
+        entity_type:
+          type: string
+        entity_id:
+          type: string
+          format: uuid
+          nullable: true
+        at:
+          type: string
+          format: date-time
+
+    Team:
+      type: object
+      required: [id, name, member_ids]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        manager_id:
+          type: string
+          format: uuid
+          nullable: true
+        member_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    TenantSettings:
+      type: object
+      properties:
+        routing_mode:
+          type: string
+        sla_minutes:
+          type: integer
+        ai_auto_score:
+          type: boolean
+        retention_days:
+          type: integer

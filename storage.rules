@@ -1,0 +1,19 @@
+rules_version = '2';
+
+// LeadPulse Enterprise Security Rules for Firebase Cloud Storage
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /users/{uid}/avatar/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Deny all direct tenant/lead file access; use backend signed URLs
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
